@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitCall Plans API — Interactive Tester</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3352;
+      --accent: #4f8ef7;
+      --accent2: #7c5cbf;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --font: 'Inter', system-ui, sans-serif;
+      --mono: 'Fira Code', 'Cascadia Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+    /* ── Layout ── */
+    .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .logo { font-size: 18px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .logo span { color: var(--muted); font-weight: 400; font-size: 13px; }
+    .health-badge { font-size: 12px; padding: 4px 10px; border-radius: 20px; background: #16231a; border: 1px solid #2d4a36; color: var(--green); cursor: pointer; }
+    .health-badge.error { background: #2a1515; border-color: #4a2222; color: var(--red); }
+
+    .main { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 57px); }
+
+    /* ── Sidebar ── */
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+    .sidebar-section { padding: 16px; border-bottom: 1px solid var(--border); }
+    .sidebar-section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; }
+
+    .token-box { background: var(--surface2); border-radius: 8px; padding: 14px; }
+    .token-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .role-btn { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; transition: all .15s; }
+    .role-btn.active { border-color: var(--accent); background: rgba(79,142,247,.15); color: var(--accent); }
+    .btn-gen { width: 100%; padding: 9px; border-radius: 6px; border: none; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; transition: opacity .15s; }
+    .btn-gen:hover { opacity: .85; }
+    .token-display { margin-top: 10px; font-size: 11px; color: var(--muted); word-break: break-all; background: var(--bg); padding: 8px; border-radius: 4px; border: 1px solid var(--border); max-height: 80px; overflow-y: auto; }
+    .user-chip { font-size: 11px; color: var(--green); margin-top: 6px; }
+
+    /* ── Endpoint nav ── */
+    .ep-group { margin-bottom: 4px; }
+    .ep-group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 10px 16px 4px; }
+    .ep-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 16px; background: none; border: none; color: var(--text); cursor: pointer; text-align: left; font-size: 13px; transition: background .12s; border-left: 2px solid transparent; }
+    .ep-btn:hover { background: var(--surface2); }
+    .ep-btn.active { background: var(--surface2); border-left-color: var(--accent); color: var(--accent); }
+    .method-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; min-width: 42px; text-align: center; }
+    .GET { background: #0d3a2a; color: var(--green); }
+    .POST { background: #1a2d4a; color: #60a5fa; }
+    .PUT { background: #2d2210; color: var(--yellow); }
+    .DELETE { background: #2a1515; color: var(--red); }
+
+    /* ── Content ── */
+    .content { display: flex; flex-direction: column; overflow: hidden; }
+    .req-panel { padding: 24px; overflow-y: auto; flex: 1; }
+    .panel-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .panel-desc { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .field-group { margin-bottom: 16px; }
+    .field-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    .field-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--text); font-size: 13px; font-family: var(--font); transition: border-color .15s; }
+    .field-input:focus { outline: none; border-color: var(--accent); }
+    textarea.field-input { font-family: var(--mono); font-size: 12px; resize: vertical; min-height: 180px; }
+    select.field-input { cursor: pointer; }
+    .send-btn { padding: 11px 28px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; font-size: 14px; transition: opacity .15s; }
+    .send-btn:hover { opacity: .85; }
+    .send-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Response panel ── */
+    .res-panel { border-top: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 260px; max-height: 45vh; }
+    .res-header { padding: 12px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+    .res-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .status-chip { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+    .s2xx { background: #16231a; color: var(--green); border: 1px solid #2d4a36; }
+    .s4xx { background: #2a1818; color: var(--red); border: 1px solid #4a2828; }
+    .s5xx { background: #2a1f10; color: var(--yellow); border: 1px solid #4a3618; }
+    .copy-btn { margin-left: auto; font-size: 11px; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
+    .copy-btn:hover { color: var(--text); }
+    .res-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+    pre.res-pre { font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; color: var(--text); }
+    .empty-state { color: var(--muted); font-size: 13px; padding: 20px; text-align: center; }
+
+    /* json highlight */
+    .json-key { color: #7dd3fc; }
+    .json-str { color: #86efac; }
+    .json-num { color: #fca5a5; }
+    .json-bool { color: #fdba74; }
+    .json-null { color: var(--muted); }
+
+    /* help text */
+    .help { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .note-box { background: rgba(79,142,247,.08); border: 1px solid rgba(79,142,247,.2); border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #93c5fd; margin-bottom: 16px; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    ⚡ FitCall Plans API
+    <span>RFC-004 Interactive Tester</span>
+  </div>
+  <div id="healthBadge" class="health-badge" onclick="checkHealth()">● Checking…</div>
+</header>
+
+<div class="main">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>Auth Token</h3>
+      <div class="token-box">
+        <p style="font-size:12px;color:var(--muted);margin-bottom:8px;">Generate a dev token to authenticate requests.</p>
+        <div class="token-row">
+          <button class="role-btn active" id="roleTrainer" onclick="setRole('trainer')">🏋️ Trainer</button>
+          <button class="role-btn" id="roleClient" onclick="setRole('client')">👤 Client</button>
+        </div>
+        <button class="btn-gen" onclick="generateToken()">Generate Token</button>
+        <div class="token-display" id="tokenDisplay">No token yet</div>
+        <div class="user-chip" id="userChip"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="padding:0">
+      <div class="ep-group-title" style="padding:14px 16px 6px">Dev Auth</div>
+      <button class="ep-btn" onclick="selectEndpoint('devToken')">
+        <span class="method-badge POST">POST</span> Generate Dev Token
+      </button>
+
+      <div class="ep-group-title" style="padding:14px 16px 6px">Identity</div>
+      <button class="ep-btn" onclick="selectEndpoint('me')">
+        <span class="method-badge GET">GET</span> Who Am I
+      </button>
+
+      <div class="ep-group-title" style="padding:14px 16px 6px">Workout Plans</div>
+      <button class="ep-btn" onclick="selectEndpoint('listPlans')">
+        <span class="method-badge GET">GET</span> List Plans
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('createPlan')">
+        <span class="method-badge POST">POST</span> Create Plan
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('getPlan')">
+        <span class="method-badge GET">GET</span> Get Plan
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('updatePlan')">
+        <span class="method-badge PUT">PUT</span> Update Plan
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('deletePlan')">
+        <span class="method-badge DELETE">DEL</span> Delete Plan
+      </button>
+
+      <div class="ep-group-title" style="padding:14px 16px 6px">Assignments</div>
+      <button class="ep-btn" onclick="selectEndpoint('assignPlan')">
+        <span class="method-badge POST">POST</span> Assign Plan to Client
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('listAssignments')">
+        <span class="method-badge GET">GET</span> List Assignments
+      </button>
+      <button class="ep-btn" onclick="selectEndpoint('getAssignment')">
+        <span class="method-badge GET">GET</span> Get Assignment
+      </button>
+
+      <div class="ep-group-title" style="padding:14px 16px 6px">Health</div>
+      <button class="ep-btn" onclick="selectEndpoint('health')">
+        <span class="method-badge GET">GET</span> Health Check
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── Main Content ── -->
+  <div class="content">
+    <div class="req-panel" id="reqPanel">
+      <div class="panel-title">Welcome to FitCall Plans API Tester</div>
+      <div class="panel-desc">Select an endpoint from the sidebar to get started.</div>
+      <div class="note-box">
+        <strong>Quick Start:</strong><br>
+        1. Click <strong>Generate Token</strong> in the sidebar (choose Trainer or Client role).<br>
+        2. Select an endpoint — the token is auto-attached to all requests.<br>
+        3. Fill in any required fields and hit <strong>Send Request</strong>.<br><br>
+        <strong>Tip:</strong> Create a plan first, copy its <code>id</code>, then use it to test Assign / Get Plan.
+      </div>
+    </div>
+
+    <div class="res-panel">
+      <div class="res-header">
+        <span class="res-title">RESPONSE</span>
+        <span id="statusChip"></span>
+        <span id="latencyLabel" style="font-size:11px;color:var(--muted);"></span>
+        <button class="copy-btn" onclick="copyResponse()">Copy</button>
+      </div>
+      <div class="res-body">
+        <div class="empty-state" id="emptyState">Send a request to see the response here.</div>
+        <pre class="res-pre" id="resOutput" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = window.location.origin;
+let currentToken = '';
+let currentRole = 'trainer';
+let lastPlanId = '';
+let lastAssignmentId = '';
+let lastClientId = '';
+
+// ── Token management ──────────────────────────────────────────────────────────
+
+function setRole(role) {
+  currentRole = role;
+  document.getElementById('roleTrainer').classList.toggle('active', role === 'trainer');
+  document.getElementById('roleClient').classList.toggle('active', role === 'client');
+}
+
+async function generateToken() {
+  const res = await apiFetch('POST', '/api/v1/auth/dev-token/', { role: currentRole }, false);
+  if (res.data && res.data.data) {
+    currentToken = res.data.data.token;
+    document.getElementById('tokenDisplay').textContent = currentToken;
+    document.getElementById('userChip').textContent =
+      `✓ ${res.data.data.role} — ${res.data.data.email}`;
+  }
+}
+
+// ── Core fetch ────────────────────────────────────────────────────────────────
+
+async function apiFetch(method, path, body = null, useToken = true) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (useToken && currentToken) headers['Authorization'] = `Bearer ${currentToken}`;
+  const opts = { method, headers };
+  if (body && method !== 'GET' && method !== 'DELETE') opts.body = JSON.stringify(body);
+  const t0 = Date.now();
+  try {
+    const resp = await fetch(BASE + path, opts);
+    const latency = Date.now() - t0;
+    let data;
+    const ct = resp.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      data = await resp.json();
+    } else {
+      data = await resp.text();
+    }
+    return { status: resp.status, data, latency };
+  } catch (e) {
+    return { status: 0, data: { error: e.message }, latency: Date.now() - t0 };
+  }
+}
+
+function showResponse(result) {
+  const chip = document.getElementById('statusChip');
+  chip.textContent = result.status;
+  chip.className = 'status-chip ' + (result.status >= 500 ? 's5xx' : result.status >= 400 ? 's4xx' : 's2xx');
+  document.getElementById('latencyLabel').textContent = `${result.latency}ms`;
+  document.getElementById('emptyState').style.display = 'none';
+  const pre = document.getElementById('resOutput');
+  pre.style.display = 'block';
+  pre.innerHTML = syntaxHighlight(JSON.stringify(result.data, null, 2));
+
+  // auto-capture IDs for convenience
+  if (result.data && result.data.data) {
+    const d = result.data.data;
+    if (d.id) {
+      if (d.plan || d.client_id) {
+        lastAssignmentId = d.id;
+        // auto-fill assignment id fields
+        document.querySelectorAll('[data-autofill="assignmentId"]').forEach(el => el.value = d.id);
+      } else if (d.title !== undefined) {
+        lastPlanId = d.id;
+        document.querySelectorAll('[data-autofill="planId"]').forEach(el => el.value = d.id);
+      }
+    }
+    if (d.client_id) {
+      lastClientId = d.client_id;
+    }
+  }
+}
+
+function syntaxHighlight(json) {
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, match => {
+    let cls = 'json-num';
+    if (/^"/.test(match)) {
+      cls = /:$/.test(match) ? 'json-key' : 'json-str';
+    } else if (/true|false/.test(match)) {
+      cls = 'json-bool';
+    } else if (/null/.test(match)) {
+      cls = 'json-null';
+    }
+    return `<span class="${cls}">${match}</span>`;
+  });
+}
+
+function copyResponse() {
+  const text = document.getElementById('resOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+async function checkHealth() {
+  const badge = document.getElementById('healthBadge');
+  const res = await apiFetch('GET', '/health/', null, false);
+  if (res.status === 200) {
+    badge.textContent = '● Online';
+    badge.className = 'health-badge';
+  } else {
+    badge.textContent = '● Offline';
+    badge.className = 'health-badge error';
+  }
+}
+
+// ── Endpoint definitions ──────────────────────────────────────────────────────
+
+function setActiveEpBtn(name) {
+  document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
+  // find by onclick text
+  document.querySelectorAll('.ep-btn').forEach(b => {
+    if (b.getAttribute('onclick')?.includes(`'${name}'`)) b.classList.add('active');
+  });
+}
+
+const ENDPOINTS = {
+  devToken: {
+    title: 'Generate Dev Token',
+    method: 'POST',
+    path: '/api/v1/auth/dev-token/',
+    desc: 'Generates a JWT token for testing (DEBUG mode only). Choose a role, get a token, then use it for all authenticated endpoints.',
+    noAuth: true,
+    fields: [
+      { id: 'dt_role', label: 'Role', type: 'select', options: ['trainer', 'client'], default: 'trainer' },
+    ],
+    buildBody: (f) => ({ role: f.dt_role }),
+    buildPath: () => '/api/v1/auth/dev-token/',
+  },
+  me: {
+    title: 'Who Am I (GET /me/)',
+    method: 'GET',
+    path: '/api/v1/me/',
+    desc: 'Returns the authenticated user info from the JWT. Use this to verify your token is working.',
+    fields: [],
+    buildPath: () => '/api/v1/me/',
+  },
+  health: {
+    title: 'Health Check',
+    method: 'GET',
+    path: '/health/',
+    desc: 'Returns the service health status.',
+    noAuth: true,
+    fields: [],
+    buildPath: () => '/health/',
+  },
+  listPlans: {
+    title: 'List Workout Plans (GET /plans/)',
+    method: 'GET',
+    desc: 'Returns all plans owned by the authenticated trainer. Lightweight — does not include exercise data.',
+    fields: [],
+    buildPath: () => '/api/v1/plans/',
+  },
+  createPlan: {
+    title: 'Create Workout Plan (POST /plans/)',
+    method: 'POST',
+    desc: 'Creates a new workout plan. The plan ID will be auto-captured for use in other endpoints.',
+    fields: [
+      { id: 'cp_title', label: 'Title', type: 'text', default: '12-Week Strength Base' },
+      { id: 'cp_desc', label: 'Description', type: 'text', default: 'Build a solid foundation' },
+      { id: 'cp_weeks', label: 'Weeks (JSON)', type: 'textarea', default: JSON.stringify([
+          { week_number: 1, days: [
+              { day_number: 1, exercises: [
+                  { name: "Squat", sets: 4, reps: "8-10", rest_seconds: 90, notes: "Keep chest up" },
+                  { name: "Romanian Deadlift", sets: 3, reps: "10-12", rest_seconds: 60, notes: "" }
+              ]},
+              { day_number: 3, exercises: [
+                  { name: "Bench Press", sets: 4, reps: "8", rest_seconds: 90, notes: "" },
+                  { name: "Overhead Press", sets: 3, reps: "10", rest_seconds: 60, notes: "" }
+              ]}
+          ]},
+          { week_number: 2, days: [
+              { day_number: 1, exercises: [
+                  { name: "Squat", sets: 4, reps: "10", rest_seconds: 90, notes: "Add 5kg from week 1" }
+              ]}
+          ]}
+      ], null, 2) },
+    ],
+    buildPath: () => '/api/v1/plans/',
+    buildBody: (f) => {
+      let weeks;
+      try { weeks = JSON.parse(f.cp_weeks); } catch(e) { alert('Invalid JSON in Weeks field'); throw e; }
+      return { title: f.cp_title, description: f.cp_desc, weeks };
+    },
+  },
+  getPlan: {
+    title: 'Get Plan (GET /plans/{id}/)',
+    method: 'GET',
+    desc: 'Retrieves a single plan with full exercise data. Plan ID is auto-filled after creating a plan.',
+    fields: [
+      { id: 'gp_id', label: 'Plan ID', type: 'text', default: '', autofill: 'planId', placeholder: 'UUID from a created plan' },
+    ],
+    buildPath: (f) => `/api/v1/plans/${f.gp_id}/`,
+  },
+  updatePlan: {
+    title: 'Update Plan (PUT /plans/{id}/)',
+    method: 'PUT',
+    desc: 'Replaces a plan\'s data. Plan ID is auto-filled after creating a plan.',
+    fields: [
+      { id: 'up_id', label: 'Plan ID', type: 'text', default: '', autofill: 'planId', placeholder: 'UUID from a created plan' },
+      { id: 'up_title', label: 'New Title', type: 'text', default: 'Updated 12-Week Strength' },
+      { id: 'up_desc', label: 'Description', type: 'text', default: 'Updated description' },
+      { id: 'up_weeks', label: 'Weeks (JSON)', type: 'textarea', default: JSON.stringify([
+          { week_number: 1, days: [{ day_number: 1, exercises: [
+              { name: "Deadlift", sets: 5, reps: "5", rest_seconds: 180, notes: "Focus on form" }
+          ]}]}
+      ], null, 2) },
+    ],
+    buildPath: (f) => `/api/v1/plans/${f.up_id}/`,
+    buildBody: (f) => {
+      let weeks;
+      try { weeks = JSON.parse(f.up_weeks); } catch(e) { alert('Invalid JSON in Weeks field'); throw e; }
+      return { title: f.up_title, description: f.up_desc, weeks };
+    },
+  },
+  deletePlan: {
+    title: 'Delete Plan (DELETE /plans/{id}/)',
+    method: 'DELETE',
+    desc: 'Deletes a plan. If the plan has active assignments, it will be archived (soft-delete) instead of deleted.',
+    fields: [
+      { id: 'dp_id', label: 'Plan ID', type: 'text', default: '', autofill: 'planId', placeholder: 'UUID from a created plan' },
+    ],
+    buildPath: (f) => `/api/v1/plans/${f.dp_id}/`,
+  },
+  assignPlan: {
+    title: 'Assign Plan to Client (POST /plans/{id}/assign/)',
+    method: 'POST',
+    desc: 'Assigns a plan to a client. Generate a client token first and use their user_id as the client_id. Plan ID is auto-filled.',
+    fields: [
+      { id: 'ap_plan_id', label: 'Plan ID', type: 'text', default: '', autofill: 'planId', placeholder: 'UUID from a created plan' },
+      { id: 'ap_client_id', label: 'Client ID (UUID)', type: 'text', default: '', placeholder: 'Generate a client token, copy user_id' },
+      { id: 'ap_start', label: 'Start Date', type: 'text', default: new Date(Date.now() + 7*86400000).toISOString().split('T')[0] },
+      { id: 'ap_notes', label: 'Notes (optional)', type: 'text', default: 'Focus on form this first week' },
+    ],
+    buildPath: (f) => `/api/v1/plans/${f.ap_plan_id}/assign/`,
+    buildBody: (f) => ({ client_id: f.ap_client_id, start_date: f.ap_start, notes: f.ap_notes }),
+  },
+  listAssignments: {
+    title: 'List Assignments (GET /assignments/)',
+    method: 'GET',
+    desc: 'Trainers see all their assignments. Clients see only their own. Role is determined by the token.',
+    fields: [],
+    buildPath: () => '/api/v1/assignments/',
+  },
+  getAssignment: {
+    title: 'Get Assignment (GET /assignments/{id}/)',
+    method: 'GET',
+    desc: 'Returns full assignment details including the complete plan with exercises. Auto-filled after assigning a plan.',
+    fields: [
+      { id: 'ga_id', label: 'Assignment ID', type: 'text', default: '', autofill: 'assignmentId', placeholder: 'UUID from an assignment' },
+    ],
+    buildPath: (f) => `/api/v1/assignments/${f.ga_id}/`,
+  },
+};
+
+function selectEndpoint(name) {
+  setActiveEpBtn(name);
+  const ep = ENDPOINTS[name];
+  if (!ep) return;
+
+  const panel = document.getElementById('reqPanel');
+  const methodColor = { GET: '#22c55e', POST: '#60a5fa', PUT: '#f59e0b', DELETE: '#ef4444' }[ep.method] || '#aaa';
+
+  let fieldsHTML = '';
+  for (const f of ep.fields || []) {
+    const val = f.default || '';
+    const ph = f.placeholder || '';
+    if (f.type === 'textarea') {
+      fieldsHTML += `<div class="field-group">
+        <div class="field-label">${f.label}</div>
+        <textarea class="field-input" id="${f.id}" ${f.autofill ? `data-autofill="${f.autofill}"` : ''}>${val}</textarea>
+      </div>`;
+    } else if (f.type === 'select') {
+      const opts = f.options.map(o => `<option value="${o}" ${o === f.default ? 'selected' : ''}>${o}</option>`).join('');
+      fieldsHTML += `<div class="field-group">
+        <div class="field-label">${f.label}</div>
+        <select class="field-input" id="${f.id}">${opts}</select>
+      </div>`;
+    } else {
+      fieldsHTML += `<div class="field-group">
+        <div class="field-label">${f.label}</div>
+        <input class="field-input" type="text" id="${f.id}" value="${val}" placeholder="${ph}" ${f.autofill ? `data-autofill="${f.autofill}"` : ''}>
+      </div>`;
+    }
+  }
+
+  const authNote = ep.noAuth
+    ? ''
+    : `<div class="note-box" style="margin-bottom:16px">🔐 Requires a token — generate one in the sidebar first.</div>`;
+
+  panel.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">
+      <span style="font-size:13px;font-weight:700;color:${methodColor};background:${methodColor}22;padding:4px 10px;border-radius:6px;border:1px solid ${methodColor}44">${ep.method}</span>
+      <span class="panel-title">${ep.title}</span>
+    </div>
+    <div class="panel-desc">${ep.desc}</div>
+    ${authNote}
+    ${fieldsHTML}
+    <button class="send-btn" onclick="sendRequest('${name}')">Send Request</button>
+  `;
+
+  // auto-fill saved IDs
+  if (lastPlanId) {
+    document.querySelectorAll('[data-autofill="planId"]').forEach(el => { if (!el.value) el.value = lastPlanId; });
+  }
+  if (lastAssignmentId) {
+    document.querySelectorAll('[data-autofill="assignmentId"]').forEach(el => { if (!el.value) el.value = lastAssignmentId; });
+  }
+}
+
+async function sendRequest(name) {
+  const ep = ENDPOINTS[name];
+  const btn = document.querySelector('.send-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+
+  try {
+    // Gather field values
+    const fields = {};
+    for (const f of ep.fields || []) {
+      const el = document.getElementById(f.id);
+      fields[f.id] = el ? el.value : '';
+    }
+
+    const path = ep.buildPath ? ep.buildPath(fields) : ep.path;
+    const body = ep.buildBody ? ep.buildBody(fields) : null;
+    const useToken = !ep.noAuth;
+
+    const result = await apiFetch(ep.method, path, body, useToken);
+    showResponse(result);
+
+    // Auto-fill plan/assignment IDs from response
+    if (result.data && result.data.data) {
+      const d = result.data.data;
+      if (d.id && d.title !== undefined) {
+        lastPlanId = d.id;
+        document.querySelectorAll('[data-autofill="planId"]').forEach(el => el.value = d.id);
+      }
+      if (d.id && (d.client_id || d.plan)) {
+        lastAssignmentId = d.id;
+        document.querySelectorAll('[data-autofill="assignmentId"]').forEach(el => el.value = d.id);
+      }
+      // when generating a token, capture user_id
+      if (d.user_id) {
+        currentToken = d.token || currentToken;
+        document.getElementById('tokenDisplay').textContent = d.token || currentToken;
+        document.getElementById('userChip').textContent = `✓ ${d.role} — ${d.email}`;
+        // auto-fill client_id field if role is client
+        if (d.role === 'client') {
+          lastClientId = d.user_id;
+          document.querySelectorAll('#ap_client_id').forEach(el => { if (!el.value) el.value = d.user_id; });
+        }
+      }
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Send Request'; }
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkHealth();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
